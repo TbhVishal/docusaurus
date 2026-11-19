@@ -127,6 +127,29 @@ export type WriteHeadingIDOptions = SluggerOptions & {
   overwrite?: boolean;
 };
 
+function parseCodeFence(
+  line: string,
+): {char: '`' | '~'; length: number} | null {
+  const match = line.match(/^ {0,3}(`{3,}|~{3,})/);
+  if (!match) {
+    return null;
+  }
+  const fence = match[1]!;
+  return {char: fence[0] as '`' | '~', length: fence.length};
+}
+
+function isClosingCodeFence(
+  line: string,
+  openingFence: {char: '`' | '~'; length: number},
+): boolean {
+  const match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+  if (!match) {
+    return false;
+  }
+  const fence = match[1]!;
+  return fence[0] === openingFence.char && fence.length >= openingFence.length;
+}
+
 /**
  * Takes Markdown content, returns new content with heading IDs written.
  * Respects existing IDs (unless `overwrite=true`) and never generates colliding
@@ -166,7 +189,19 @@ export function writeMarkdownHeadingId(
   // If we can't overwrite existing slugs, make sure other headings don't
   // generate colliding slugs by first marking these slugs as occupied
   if (!overwrite) {
+    let currentFence: {char: '`' | '~'; length: number} | null = null;
     lines.forEach((line) => {
+      if (!currentFence) {
+        currentFence = parseCodeFence(line);
+        if (currentFence) {
+          return;
+        }
+      } else {
+        if (isClosingCodeFence(line, currentFence)) {
+          currentFence = null;
+        }
+        return;
+      }
       const parsedHeading = parseHeadingIdAnySyntax(line);
       if (parsedHeading.id) {
         slugger.slug(parsedHeading.id);
@@ -174,15 +209,22 @@ export function writeMarkdownHeadingId(
     });
   }
 
-  let inCode = false;
+  let currentFence: {char: '`' | '~'; length: number} | null = null;
   return lines
     .map((line) => {
-      if (line.startsWith('```')) {
-        inCode = !inCode;
+      if (!currentFence) {
+        currentFence = parseCodeFence(line);
+        if (currentFence) {
+          return line;
+        }
+      } else {
+        if (isClosingCodeFence(line, currentFence)) {
+          currentFence = null;
+        }
         return line;
       }
       // Ignore h1 headings, as we don't create anchor links for those
-      if (inCode || !line.startsWith('##')) {
+      if (!line.startsWith('##')) {
         return line;
       }
       const parsedHeading = parseHeadingIdAnySyntax(line);

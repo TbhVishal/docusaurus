@@ -549,6 +549,62 @@ describe('writeMarkdownHeadingId', () => {
         ### def {/* #def */}
       `);
     });
+
+    it('does not modify headings inside tilde or longer fenced code blocks', () => {
+      expect(
+        write(dedent`
+          # Fenced code reproduction
+
+          ~~~md
+          ## Reusable API
+          ~~~
+
+          ## Reusable API
+
+          \`\`\`\`md
+          \`\`\`
+          ## Inner heading
+          \`\`\`
+          \`\`\`\`
+
+          ## Inner heading
+        `),
+      ).toEqual(dedent`
+        # Fenced code reproduction
+
+        ~~~md
+        ## Reusable API
+        ~~~
+
+        ## Reusable API {#reusable-api}
+
+        \`\`\`\`md
+        \`\`\`
+        ## Inner heading
+        \`\`\`
+        \`\`\`\`
+
+        ## Inner heading {#inner-heading}
+      `);
+    });
+
+    it('does not reserve heading IDs defined inside fenced code blocks', () => {
+      expect(
+        write(dedent`
+          ~~~md
+          ## Code Example {#code-example}
+          ~~~
+
+          ## Code Example
+        `),
+      ).toEqual(dedent`
+        ~~~md
+        ## Code Example {#code-example}
+        ~~~
+
+        ## Code Example {#code-example}
+      `);
+    });
   });
 
   describe('mdx-comment syntax', () => {
@@ -753,6 +809,44 @@ describe('writeMarkdownHeadingId', () => {
         ### abc {/* #abc */}
 
         ### def {#def}
+      `);
+    });
+
+    it('does not modify headings inside tilde or longer fenced code blocks', () => {
+      expect(
+        write(dedent`
+          # Fenced code reproduction
+
+          ~~~md
+          ## Reusable API
+          ~~~
+
+          ## Reusable API
+
+          \`\`\`\`md
+          \`\`\`
+          ## Inner heading
+          \`\`\`
+          \`\`\`\`
+
+          ## Inner heading
+        `),
+      ).toEqual(dedent`
+        # Fenced code reproduction
+
+        ~~~md
+        ## Reusable API
+        ~~~
+
+        ## Reusable API {/* #reusable-api */}
+
+        \`\`\`\`md
+        \`\`\`
+        ## Inner heading
+        \`\`\`
+        \`\`\`\`
+
+        ## Inner heading {/* #inner-heading */}
       `);
     });
   });
